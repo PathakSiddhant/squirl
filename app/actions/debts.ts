@@ -7,9 +7,10 @@ import { z } from 'zod';
 import { db } from '@/lib/db/client';
 import { newId } from '@/lib/db/id';
 import { debts, people, transactions } from '@/lib/db/schema';
+import { syncDebt } from '@/lib/queries/debt-sync';
+import { findOverdraft } from '@/lib/queries/overdraft';
 import { fromZodError, debtInput, repaymentInput, type ActionResult } from '@/lib/validation';
 
-import { closeSettledDebt } from './transactions';
 
 function refreshAll() {
   revalidatePath('/', 'layout');
@@ -20,6 +21,14 @@ export async function createDebt(input: z.input<typeof debtInput>): Promise<Acti
   const parsed = debtInput.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const value = parsed.data;
+
+  const refused = await findOverdraft({
+    day: value.openedOn,
+    kind: value.direction === 'lent' ? 'lend' : 'borrow',
+    amount: value.amount,
+    accountId: value.accountId,
+  });
+  if (refused) return { ok: false, error: refused };
 
   let personId = value.personId;
   if (!personId) {
@@ -77,6 +86,14 @@ export async function recordRepayment(
     return { ok: false, error: 'Interest cannot be more than the payment' };
   }
 
+  const refused = await findOverdraft({
+    day: value.day,
+    kind: debt.direction === 'lent' ? 'collect' : 'settle',
+    amount: value.amount,
+    accountId: value.accountId,
+  });
+  if (refused) return { ok: false, error: refused };
+
   const id = newId('txn');
   await db.insert(transactions).values({
     id,
@@ -91,7 +108,7 @@ export async function recordRepayment(
     note: value.note ?? null,
   });
 
-  await closeSettledDebt(debt.id, value.day);
+  await syncDebt(debt.id, value.day);
   refreshAll();
   return { ok: true, data: { id } };
 }

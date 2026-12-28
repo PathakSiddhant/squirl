@@ -8,6 +8,7 @@ import { db } from '@/lib/db/client';
 import { newId } from '@/lib/db/id';
 import { installments, loans, transactions } from '@/lib/db/schema';
 import { buildSchedule } from '@/lib/domain/loans';
+import { findOverdraft } from '@/lib/queries/overdraft';
 import { fromZodError, loanInput, type ActionResult } from '@/lib/validation';
 
 function refreshAll() {
@@ -88,6 +89,9 @@ export async function payInstallment(
   const [item] = await db.select().from(installments).where(eq(installments.id, installmentId)).limit(1);
   if (!item) return { ok: false, error: 'That installment no longer exists' };
   if (item.status === 'paid') return { ok: false, error: 'Already marked paid' };
+
+  const refused = await findOverdraft({ day, kind: 'loan_payment', amount: item.amount, accountId });
+  if (refused) return { ok: false, error: refused };
 
   await db.insert(transactions).values({
     id: newId('txn'),

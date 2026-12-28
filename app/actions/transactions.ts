@@ -9,10 +9,10 @@ import { newId } from '@/lib/db/id';
 import { debts, installments, people, transactions } from '@/lib/db/schema';
 import { intendedDestination, parseCapture } from '@/lib/domain/capture';
 import { computeDebtPosition, splitRepayment } from '@/lib/domain/interest';
-import { wouldOverdraw, type AccountSeed, type LedgerMovement } from '@/lib/domain/position';
-import { formatMoney } from '@/lib/money';
-import { getCaptureContext, getAccounts } from '@/lib/queries/reference';
-import { getDebtMovements, getMovements } from '@/lib/queries/ledger';
+import { syncDebt } from '@/lib/queries/debt-sync';
+import { getDebtMovements } from '@/lib/queries/ledger';
+import { findOverdraft } from '@/lib/queries/overdraft';
+import { getCaptureContext } from '@/lib/queries/reference';
 import { fromZodError, transactionInput, type ActionResult, type TransactionInput } from '@/lib/validation';
 
 /** Refresh everything. The whole app is derived from one ledger, so one page
@@ -21,71 +21,12 @@ function refreshAll() {
   revalidatePath('/', 'layout');
 }
 
-/**
- * Refuses to save anything that would leave an account somewhere it could
- * not actually be: below zero, with no bank overdraft or family goodwill
- * behind it. Real money does not do that on its own; a typo does.
- *
- * `previousId` is the transaction being replaced, for an edit — excluded from
- * the history before re-checking, and supplied as `wouldOverdraw`'s baseline
- * so an edit is only refused for making things *worse*, never for a
- * pre-existing problem it did not cause (see that function's own comment).
- * Left out entirely for a brand new transaction.
- */
-async function checkOverdraft(
-  input: TransactionInput,
-  previousId?: string,
-): Promise<ActionResult<never> | null> {
-  if (!input.accountId) return null;
-
-  const [accountRows, otherMovements, previousRow] = await Promise.all([
-    getAccounts(),
-    getMovements(undefined, input.day, previousId),
-    previousId
-      ? db.select().from(transactions).where(eq(transactions.id, previousId)).limit(1)
-      : Promise.resolve([]),
-  ]);
-
-  const accountSeeds: AccountSeed[] = accountRows.map((a) => ({
-    id: a.id,
-    kind: a.kind,
-    openingBalance: a.openingBalance,
-  }));
-
-  const candidate: LedgerMovement = {
-    day: input.day,
-    kind: input.kind,
-    amount: input.amount,
-    accountId: input.accountId,
-    counterAccountId: input.counterAccountId ?? null,
-  };
-
-  const previous: LedgerMovement | null = previousRow[0]
-    ? {
-        day: previousRow[0].day,
-        kind: previousRow[0].kind,
-        amount: previousRow[0].amount,
-        accountId: previousRow[0].accountId,
-        counterAccountId: previousRow[0].counterAccountId,
-      }
-    : null;
-
-  const overdraft = wouldOverdraw(accountSeeds, otherMovements, previous, candidate);
-  if (!overdraft) return null;
-
-  const account = accountRows.find((a) => a.id === overdraft.accountId);
-  return {
-    ok: false,
-    error: `${account?.name ?? 'That account'} would go to ${formatMoney(overdraft.wouldBe)}. Check the amount, or the account, before saving.`,
-  };
-}
-
 export async function createTransaction(input: TransactionInput): Promise<ActionResult<{ id: string }>> {
   const parsed = transactionInput.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
 
-  const overdraft = await checkOverdraft(parsed.data);
-  if (overdraft) return overdraft;
+  const overdraft = await findOverdraft(parsed.data);
+  if (overdraft) return { ok: false, error: overdraft };
 
   const id = newId('txn');
   await db.insert(transactions).values({ id, ...parsed.data });
@@ -112,16 +53,6 @@ export async function captureTransaction(raw: string): Promise<ActionResult<{ id
     return { ok: false, error: 'No amount found. Try something like "chai 20".' };
   }
 
-  let personId = parsed.personId;
-  if (!personId && parsed.newPersonName) {
-    personId = newId('per');
-    await db.insert(people).values({
-      id: personId,
-      name: parsed.newPersonName,
-      handle: parsed.newPersonName.toLowerCase(),
-    });
-  }
-
   // Money has to come from or land in an account. Fall back to the first one.
   const fallbackAccount =
     context.accounts.find((a) => a.kind === 'bank')?.id ?? context.accounts[0]?.id ?? null;
@@ -145,6 +76,26 @@ export async function captureTransaction(raw: string): Promise<ActionResult<{ id
     if (counterAccountId === accountId) {
       return { ok: false, error: 'That is the same account on both sides. Pick a different destination.' };
     }
+  }
+
+  // Refused here, before a person or an agreement exists to be left behind.
+  const refused = await findOverdraft({
+    day: parsed.day,
+    kind: parsed.kind,
+    amount: parsed.amount,
+    accountId,
+    counterAccountId: parsed.kind === 'transfer' ? counterAccountId : null,
+  });
+  if (refused) return { ok: false, error: refused };
+
+  let personId = parsed.personId;
+  if (!personId && parsed.newPersonName) {
+    personId = newId('per');
+    await db.insert(people).values({
+      id: personId,
+      name: parsed.newPersonName,
+      handle: parsed.newPersonName.toLowerCase(),
+    });
   }
 
   // Lending and borrowing open a debt so the money stays tracked as a position.
@@ -212,7 +163,8 @@ export async function captureTransaction(raw: string): Promise<ActionResult<{ id
 
   if (!result.ok) return result;
 
-  await closeSettledDebt(debtId, parsed.day);
+  await syncDebt(debtId, parsed.day);
+  refreshAll();
 
   return { ok: true, data: { id: result.data.id, summary: text } };
 }
@@ -224,14 +176,15 @@ export async function updateTransaction(
   const parsed = transactionInput.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
 
-  const overdraft = await checkOverdraft(parsed.data, id);
-  if (overdraft) return overdraft;
+  const overdraft = await findOverdraft(parsed.data, id);
+  if (overdraft) return { ok: false, error: overdraft };
 
   await db
     .update(transactions)
     .set({ ...parsed.data, updatedAt: Date.now() })
     .where(eq(transactions.id, id));
 
+  await syncDebt(parsed.data.debtId, today());
   refreshAll();
   return { ok: true, data: { id } };
 }
@@ -250,30 +203,8 @@ export async function deleteTransaction(id: string): Promise<ActionResult> {
   }
 
   await db.delete(transactions).where(eq(transactions.id, id));
+  await syncDebt(row.debtId, today());
   refreshAll();
   return { ok: true, data: undefined };
 }
 
-/** Marks a debt settled once nothing is left on it. */
-export async function closeSettledDebt(debtId: string | null, asOf: string): Promise<void> {
-  if (!debtId) return;
-
-  const [debt] = await db.select().from(debts).where(eq(debts.id, debtId)).limit(1);
-  if (!debt || debt.status !== 'open') return;
-
-  const events = await getDebtMovements(debtId);
-  const position = computeDebtPosition(
-    { openedOn: debt.openedOn, interestKind: debt.interestKind, rateBpsPerMonth: debt.rateBpsPerMonth },
-    events.map((e) =>
-      e.kind === 'lend' || e.kind === 'borrow'
-        ? ({ type: 'principal', day: e.day, amount: e.amount } as const)
-        : ({ type: 'repayment', day: e.day, amount: e.amount, interestPart: e.interestPart } as const),
-    ),
-    asOf,
-  );
-
-  if (position.isCleared && position.principalAdvanced > 0) {
-    await db.update(debts).set({ status: 'settled', closedOn: asOf }).where(eq(debts.id, debtId));
-    refreshAll();
-  }
-}
