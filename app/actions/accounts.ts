@@ -20,7 +20,7 @@ import {
   transactions,
 } from '@/lib/db/schema';
 import { accountBalances } from '@/lib/domain/position';
-import { getMovements } from '@/lib/queries/ledger';
+import { getMovements, getUsedAccountIds } from '@/lib/queries/ledger';
 import { getAllAccounts } from '@/lib/queries/reference';
 import {
   accountInput,
@@ -75,10 +75,21 @@ export async function restoreAccount(id: string): Promise<ActionResult> {
  */
 export async function reconcileAccount(
   input: z.input<typeof reconcileInput>,
-): Promise<ActionResult<{ difference: number }>> {
+): Promise<ActionResult<{ difference: number; opening: boolean }>> {
   const parsed = reconcileInput.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const value = parsed.data;
+
+  // Nothing has moved through this account yet, so what is typed is where it
+  // starts. It is not money found or lost, and History should not say it was.
+  if (!(await getUsedAccountIds()).has(value.accountId)) {
+    await db
+      .update(accounts)
+      .set({ openingBalance: value.actualBalance })
+      .where(eq(accounts.id, value.accountId));
+    refreshAll();
+    return { ok: true, data: { difference: 0, opening: true } };
+  }
 
   const [accountRows, movements] = await Promise.all([getAllAccounts(), getMovements(undefined, value.day)]);
   const account = accountRows.find((a) => a.id === value.accountId);
@@ -119,7 +130,7 @@ export async function reconcileAccount(
   });
 
   refreshAll();
-  return { ok: true, data: { difference } };
+  return { ok: true, data: { difference, opening: false } };
 }
 
 /** A full JSON snapshot. Your data, in a file you own. */

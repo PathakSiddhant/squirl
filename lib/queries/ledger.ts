@@ -163,6 +163,14 @@ export async function countLedgerEntries(filters: LedgerFilters = {}): Promise<n
   return row?.n ?? 0;
 }
 
+/** Accounts that have at least one movement, on either side. */
+export async function getUsedAccountIds(): Promise<Set<string>> {
+  const rows = await db
+    .select({ from: transactions.accountId, to: transactions.counterAccountId })
+    .from(transactions);
+  return new Set(rows.flatMap((r) => [r.from, r.to]).filter((id): id is string => Boolean(id)));
+}
+
 /** Every day that has at least one entry, for the streak and the calendar. */
 export async function getLoggedDays(from?: DayString): Promise<Set<DayString>> {
   const rows = await db

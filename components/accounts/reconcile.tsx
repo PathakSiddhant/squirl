@@ -23,6 +23,7 @@ export function Reconcile({
   expected,
   today,
   isInvestment = false,
+  isStarting = false,
 }: {
   accountId: string;
   accountName: string;
@@ -30,6 +31,8 @@ export function Reconcile({
   today: DayString;
   /** Investments drift because the market moved, not because you forgot to log. */
   isInvestment?: boolean;
+  /** No movements yet, so the figure sets where the account starts. */
+  isStarting?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [actual, setActual] = useState('');
@@ -54,9 +57,11 @@ export function Reconcile({
       });
 
       if (result.ok) {
-        const diff = result.data.difference;
+        const { difference: diff, opening } = result.data;
         toast.success(
-          diff === 0
+          opening
+            ? `${accountName} starts at ${formatMoney(parsed)}`
+            : diff === 0
             ? isInvestment
               ? 'No change since last time'
               : 'Spot on, nothing was missing'
@@ -81,7 +86,7 @@ export function Reconcile({
     return (
       <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
         <Scales size={13} />
-        {isInvestment ? 'Update value' : 'Check against reality'}
+        {isStarting ? 'Set starting balance' : isInvestment ? 'Update value' : 'Check against reality'}
       </Button>
     );
   }
@@ -89,7 +94,12 @@ export function Reconcile({
   return (
     <div className="mt-3 rounded-sm border border-line bg-surface-2 p-3">
       <p className="text-[0.8125rem] text-ink-2">
-        {isInvestment ? (
+        {isStarting ? (
+          <>
+            How much is in {accountName} right now? This is where it starts, and nothing is added to
+            History.
+          </>
+        ) : isInvestment ? (
           <>
             You have put <span className="money text-ink">{formatMoney(expected)}</span> into{' '}
             {accountName}. What is it worth today?
@@ -127,7 +137,7 @@ export function Reconcile({
         />
       </div>
 
-      {difference !== null && difference !== 0 ? (
+      {!isStarting && difference !== null && difference !== 0 ? (
         <p className="mt-2 text-[0.8125rem] text-ink-2">
           That is{' '}
           <span
@@ -150,7 +160,7 @@ export function Reconcile({
 
       <div className="mt-3 flex items-center gap-2">
         <Button size="sm" variant="primary" onClick={submit} disabled={pending}>
-          Record it
+          {isStarting ? 'Set it' : 'Record it'}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
           Cancel

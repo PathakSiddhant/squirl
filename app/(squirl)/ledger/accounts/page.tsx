@@ -4,6 +4,7 @@ import { Icon } from '@/components/shell/icon';
 import { PageHeader, Panel, PanelHeader } from '@/components/ui/primitives';
 import { today as istToday } from '@/lib/date';
 import { formatMoney } from '@/lib/money';
+import { getUsedAccountIds } from '@/lib/queries/ledger';
 import { getOverview } from '@/lib/queries/overview';
 import type { AccountKind } from '@/lib/db/schema';
 
@@ -20,7 +21,7 @@ const KIND_ICON: Record<AccountKind, string> = {
 
 export default async function AccountsPage() {
   const asOf = istToday();
-  const overview = await getOverview(asOf);
+  const [overview, used] = await Promise.all([getOverview(asOf), getUsedAccountIds()]);
   const { position, balances, accounts } = overview;
 
   const spendable = accounts.filter((a) => !['parked', 'invest'].includes(a.kind));
@@ -48,6 +49,7 @@ export default async function AccountsPage() {
               account={account}
               balance={balances.get(account.id) ?? 0}
               today={asOf}
+              isStarting={!used.has(account.id)}
             />
           ))}
         </div>
@@ -71,6 +73,7 @@ export default async function AccountsPage() {
                 account={account}
                 balance={balances.get(account.id) ?? 0}
                 today={asOf}
+                isStarting={!used.has(account.id)}
               />
             ))}
           </div>
@@ -95,6 +98,7 @@ export default async function AccountsPage() {
                 account={account}
                 balance={balances.get(account.id) ?? 0}
                 today={asOf}
+                isStarting={!used.has(account.id)}
                 isInvestment
               />
             ))}
@@ -133,11 +137,13 @@ function AccountRow({
   balance,
   today,
   isInvestment = false,
+  isStarting,
 }: {
   account: { id: string; name: string; kind: AccountKind; note: string | null };
   balance: number;
   today: string;
   isInvestment?: boolean;
+  isStarting: boolean;
 }) {
   return (
     <div className="px-4 py-3">
@@ -166,6 +172,7 @@ function AccountRow({
         expected={balance}
         today={today}
         isInvestment={isInvestment}
+        isStarting={isStarting}
       />
     </div>
   );
