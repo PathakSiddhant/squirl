@@ -100,7 +100,7 @@ function Row({
 
       <span className="shrink-0 text-right">
         <span className={cn('money block text-[0.875rem]', TONE_TEXT[meta.tone])}>
-          {meta.direction === 'in' ? '+' : meta.direction === 'out' ? '−' : ''}
+          {!entry.accountId ? '' : meta.direction === 'in' ? '+' : meta.direction === 'out' ? '−' : ''}
           {formatMoney(entry.amount)}
         </span>
         {showDay ? <span className="block text-[0.75rem] text-ink-3">{entry.day.slice(8)}</span> : null}
@@ -171,6 +171,8 @@ function describeDetails(entry: LedgerEntry): string {
   if (entry.kind === 'transfer') parts.push('Moved, not spent');
   else if (entry.kind === 'lend') parts.push('Still yours, just not with you');
   else if (entry.kind === 'borrow') parts.push('Has to go back');
+
+  if (!entry.accountId) return [...parts, 'Balances not touched'].join(' · ');
 
   if (entry.accountName && entry.kind !== 'transfer') parts.push(entry.accountName);
 

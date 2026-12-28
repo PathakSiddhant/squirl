@@ -59,6 +59,7 @@ export function LoanForm({
   const [emi, setEmi] = useState('');
   const [firstDueOn, setFirstDueOn] = useState<string>(addMonths(today, 1));
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '');
+  const [addMoney, setAddMoney] = useState(true);
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export function LoanForm({
     setEmi(existing ? String(toRupees(existing.emiAmount)) : '');
     setFirstDueOn(existing?.firstDueOn ?? addMonths(today, 1));
     setAccountId(accounts[0]?.id ?? '');
+    setAddMoney(true);
   }, [open, existing, accounts, today]);
 
   const preview = useMemo(() => {
@@ -116,7 +118,7 @@ export function LoanForm({
       processingFee: 0,
       firstDueOn,
       accountId,
-      recordDisbursal: true,
+      recordDisbursal: addMoney,
       note: null,
     };
 
@@ -186,8 +188,9 @@ export function LoanForm({
                 <Field label="Money landed in">
                   <select
                     value={accountId}
+                    disabled={!addMoney}
                     onChange={(e) => setAccountId(e.target.value)}
-                    className="h-9 w-full rounded-sm border border-line bg-surface px-2 text-[0.875rem] text-ink"
+                    className="h-9 w-full rounded-sm border border-line bg-surface px-2 text-[0.875rem] text-ink disabled:opacity-50"
                   >
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
@@ -198,6 +201,18 @@ export function LoanForm({
                 </Field>
               ) : null}
             </div>
+
+            {isNew ? (
+              <label className="flex items-center gap-2 text-[0.875rem] text-ink-2">
+                <input
+                  type="checkbox"
+                  checked={!addMoney}
+                  onChange={(e) => setAddMoney(!e.target.checked)}
+                  className="size-3.5 accent-[var(--ink)]"
+                />
+                I got this money before, do not add it to my balance
+              </label>
+            ) : null}
 
             {preview ? (
               <div className="rounded-sm border border-line bg-surface-2 px-3 py-2.5">

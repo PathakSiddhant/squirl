@@ -114,7 +114,7 @@ export function EntryEditor({
     setKind(entry?.kind ?? 'expense');
     setAmount(entry ? String(toRupees(entry.amount)) : '');
     setDay(entry?.day ?? istToday());
-    setAccountId(entry?.accountId ?? context.accounts[0]?.id ?? '');
+    setAccountId(entry ? (entry.accountId ?? '') : (context.accounts[0]?.id ?? ''));
     setCounterAccountId(entry?.counterAccountId ?? '');
     setCategoryId(entry?.categoryId ?? '');
     setMethod(entry?.method ?? 'upi');
@@ -123,6 +123,8 @@ export function EntryEditor({
 
   const kindLocked = !isNew && !PICKABLE_KINDS.includes(entry.kind);
   const amountLocked = !isNew && AMOUNT_LOCKED_KINDS.includes(entry.kind);
+  // Recorded as having moved before logging began. Saving must not change that.
+  const hasNoAccount = !isNew && entry.accountId === null;
   const categories = context.categories.filter((c) =>
     kind === 'income' ? c.flow === 'in' : c.flow === 'out',
   );
@@ -130,7 +132,7 @@ export function EntryEditor({
   const save = () => {
     const value = parseAmount(amount);
     if (!value || value <= 0) return toast.error('Enter an amount');
-    if (!accountId) return toast.error('Pick an account');
+    if (!accountId && !hasNoAccount) return toast.error('Pick an account');
     if (kind === 'transfer' && !counterAccountId) return toast.error('Pick where it went');
     if (kind === 'transfer' && counterAccountId === accountId) {
       return toast.error('Pick two different accounts');
@@ -140,7 +142,7 @@ export function EntryEditor({
       day,
       kind,
       amount: value,
-      accountId,
+      accountId: accountId || null,
       counterAccountId: kind === 'transfer' ? counterAccountId : null,
       categoryId: kind === 'transfer' ? null : categoryId || null,
       personId: entry?.personId ?? null,
@@ -264,6 +266,7 @@ export function EntryEditor({
                 disabled={amountLocked}
                 className="h-9 w-full rounded-sm border border-line bg-surface px-2 text-[0.875rem] text-ink disabled:opacity-50"
               >
+                {hasNoAccount ? <option value="">No account, balances untouched</option> : null}
                 {context.accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}

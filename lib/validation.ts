@@ -65,7 +65,8 @@ export const debtInput = z.object({
   dueOn: dayField.nullable().optional(),
   interestKind: z.enum(INTEREST_KINDS).default('none'),
   ratePctPerMonth: z.number().min(0).max(100).default(0),
-  accountId: z.string().min(1),
+  /** Null for money that moved before logging began: no balance is touched. */
+  accountId: z.string().min(1).nullable(),
   method: z.enum(PAYMENT_METHODS).default('upi'),
   note: z.string().max(280).nullable().optional(),
 });

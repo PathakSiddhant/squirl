@@ -29,7 +29,8 @@ export function DayGroup({
   for (const entry of entries) {
     // Transfers move money between your own accounts, so they belong in the
     // list but must not inflate either total.
-    if (entry.kind === 'transfer') continue;
+    // Nor must money that moved before logging began, which has no account.
+    if (entry.kind === 'transfer' || !entry.accountId) continue;
     const inbound = ['income', 'borrow', 'collect', 'loan_taken', 'adjust_up'].includes(entry.kind);
     if (inbound) moneyIn += entry.amount;
     else moneyOut += entry.amount;

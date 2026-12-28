@@ -33,6 +33,7 @@ export function NewDebtForm({
   const [newPersonName, setNewPersonName] = useState('');
   const [amount, setAmount] = useState('');
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? '');
+  const [isOld, setIsOld] = useState(false);
   const [dueOn, setDueOn] = useState<string>(addDays(today, 30));
   const [withInterest, setWithInterest] = useState(false);
   const [rate, setRate] = useState('1');
@@ -70,7 +71,7 @@ export function NewDebtForm({
         dueOn: dueOn || null,
         interestKind: withInterest ? interestKind : 'none',
         ratePctPerMonth: withInterest ? Number(rate) || 0 : 0,
-        accountId,
+        accountId: isOld ? null : accountId,
         method: 'upi',
         note: note.trim() || null,
       });
@@ -144,8 +145,9 @@ export function NewDebtForm({
         <Field label={direction === 'lent' ? 'Paid from' : 'Received into'}>
           <select
             value={accountId}
+            disabled={isOld}
             onChange={(e) => setAccountId(e.target.value)}
-            className="h-9 w-full rounded-sm border border-line bg-surface px-2 text-[0.875rem] text-ink"
+            className="h-9 w-full rounded-sm border border-line bg-surface px-2 text-[0.875rem] text-ink disabled:opacity-50"
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
@@ -161,6 +163,16 @@ export function NewDebtForm({
       </div>
 
       <label className="mt-3 flex items-center gap-2 text-[0.875rem] text-ink-2">
+        <input
+          type="checkbox"
+          checked={isOld}
+          onChange={(e) => setIsOld(e.target.checked)}
+          className="size-3.5 accent-[var(--ink)]"
+        />
+        This money already moved before, leave my balances as they are
+      </label>
+
+      <label className="mt-2 flex items-center gap-2 text-[0.875rem] text-ink-2">
         <input
           type="checkbox"
           checked={withInterest}
