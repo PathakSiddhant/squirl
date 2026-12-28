@@ -5,7 +5,8 @@ import { DayGroup, groupByDay } from '@/components/ledger/day-group';
 import { AddEntryButton } from '@/components/ledger/entry-list';
 import { LedgerFilters } from '@/components/ledger/filters';
 import { Empty, PageHeader } from '@/components/ui/primitives';
-import { addDays, today as istToday } from '@/lib/date';
+import { today as istToday } from '@/lib/date';
+import { resolveHistoryRange } from '@/lib/domain/history-range';
 import { formatMoney } from '@/lib/money';
 import { getLedgerEntries } from '@/lib/queries/ledger';
 import { getCaptureContext, getCategories } from '@/lib/queries/reference';
@@ -19,14 +20,14 @@ export default async function HistoryPage(props: PageProps<'/ledger/history'>) {
   const params = await props.searchParams;
   const asOf = istToday();
 
-  const range = typeof params.range === 'string' ? params.range : '30';
-  const from = range === 'all' ? undefined : addDays(asOf, -Number(range || 30));
+  const { from, to } = resolveHistoryRange(params, asOf);
   const kindParam = typeof params.kind === 'string' ? params.kind : undefined;
   const kinds = kindParam ? (kindParam.split(',') as TransactionKind[]) : undefined;
 
   const [entries, categories, captureContext] = await Promise.all([
     getLedgerEntries({
       from,
+      to,
       search: typeof params.q === 'string' ? params.q : undefined,
       kinds,
       categoryId: typeof params.category === 'string' ? params.category : undefined,
@@ -63,7 +64,10 @@ export default async function HistoryPage(props: PageProps<'/ledger/history'>) {
         <AddEntryButton context={editorContext} />
       </div>
 
-      <LedgerFilters categories={categories.map((c) => ({ id: c.id, name: c.name }))} />
+      <LedgerFilters
+        today={asOf}
+        categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+      />
 
       {groups.length === 0 ? (
         <div className="rounded-md border border-line bg-surface">
