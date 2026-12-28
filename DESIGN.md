@@ -164,7 +164,7 @@ Durations `120ms` (state), `180ms` (enter/exit), `260ms` (layout). Easing
 Motion is only used where it explains something:
 
 - A new ledger row slides in from the day it belongs to, so you see where it landed.
-- The safe-to-spend figure counts to its new value, so a change is impossible to miss.
+- The in-hand figure counts to its new value, so a change is impossible to miss.
 - Sheets translate from the edge they will return to.
 
 Every animation has a `prefers-reduced-motion: reduce` path, which is a crossfade

@@ -50,13 +50,6 @@ const IDEAS = [
     detail:
       'Anything you borrowed from a person, plus whatever is left on any loan. This is subtracted from what you are worth, because it genuinely is not yours.',
   },
-  {
-    icon: 'Receipt',
-    title: 'Promised',
-    plain: 'Bills and repayments falling due soon.',
-    detail:
-      'An instalment due in three weeks is money that is already spoken for. Squirl sets it aside before telling you what is safe to spend, so a due date never ambushes you.',
-  },
 ];
 
 const TABS = [
@@ -72,8 +65,16 @@ const TABS = [
 
 const QUESTIONS = [
   {
-    q: 'What exactly is "safe to spend"?',
-    a: 'What you have in hand, minus everything due in the next thirty days, minus a small buffer you set. It is the amount you can spend today without breaking a promise you already made. Tap "How this number is built" on the home screen and it shows you every rupee of the calculation.',
+    q: 'What is the big number on the home screen?',
+    a: 'In hand: your bank, cash and wallet balances added together, from what you have logged and nothing else. Nothing is taken off in advance, so you can check it against your banking app. Bills falling due in the next thirty days are listed under Coming up, and they only come off when you log them.',
+  },
+  {
+    q: 'I am just starting. How do I tell it what I already have?',
+    a: 'Open Accounts and press "Set starting balance" on each account, then type what is in it right now. That becomes the opening figure of the account and does not show up in History as something you earned. Once an account has entries, the same button reads "Check against reality".',
+  },
+  {
+    q: 'What about money that moved before I started logging?',
+    a: 'If you lent or borrowed it earlier, add it under People and tick the box that says the money already moved. For an old loan, tick "I got this money before". It counts towards what you owe or are owed, and your balances stay exactly as they are.',
   },
   {
     q: 'Why is the money I saved not counted as spendable?',
@@ -113,7 +114,7 @@ const QUESTIONS = [
   },
   {
     q: 'A subscription got debited while I was out and I only noticed days later. Can Squirl handle that?',
-    a: 'That is exactly what Repeating is for. Add the subscription once with its amount, how often it bills, and the date it first charged, then tick "the money leaves on its own". From then on Squirl writes the charge into your history on its due date without asking, because the bank took it whether you were watching or not. If your laptop was off, it catches up every missed charge the next time you open the app. No more finding a ₹179 on a statement and having to work out what it was.',
+    a: 'That is exactly what Repeating is for. Add the subscription once with its amount, how often it bills, and the date of the next charge, then tick "the money leaves on its own". From that date Squirl writes each charge into your history on the day it is due without asking, because the bank took it whether you were watching or not. If your laptop was off, it catches up every missed charge the next time you open the app. No more finding a ₹179 on a statement and having to work out what it was.',
   },
   {
     q: 'Can it handle things that are not monthly?',
@@ -121,7 +122,7 @@ const QUESTIONS = [
   },
   {
     q: 'What if a subscription only usually goes through?',
-    a: 'Leave "the money leaves on its own" unticked. Squirl then treats it as a reminder: when the date arrives it shows a prompt on the Repeating page asking whether it went through, and only writes it once you confirm. Use auto for real auto-debits and manual for everything you want to check first.',
+    a: 'Leave "the money leaves on its own" unticked. Squirl then treats it as a reminder: when the date arrives it shows a prompt on the Repeating page, and only writes the charge once you log it from there. If you already typed it in yourself, press "Already logged it" so it is not counted twice. Use auto for real auto-debits and manual for everything you want to check first.',
   },
   {
     q: 'What about profit on something I invested in?',

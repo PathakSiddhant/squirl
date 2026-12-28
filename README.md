@@ -50,7 +50,7 @@ Squirl knows Ledger exists. Ledger does not know Squirl has other plans.
 
 | | Application | State | What it is for |
 |---|---|---|---|
-| <img src="public/brand/ledger-mark.png" width="26"> | **Ledger** | Built | Money. What you spent, what you lent, what you owe, what is safe to spend. |
+| <img src="public/brand/ledger-mark.png" width="26"> | **Ledger** | Built | Money. What you spent, what you lent, what you owe, what you have in hand. |
 | <img src="public/brand/form-mark.png" width="26"> | **Form** | Built | One body, measured over months. Phases, what you ate, and whether the plan is sane. |
 | <img src="public/brand/signal-mark.png" width="26"> | **Signal** | Built | Attention. What the channels you chose have published, as a queue that ends. |
 
@@ -177,30 +177,34 @@ random: some weeks end flush, some end at zero, and nothing explains why.
 Ledger refuses to blur them. A squirrel does not eat its whole hoard just
 because it can reach it.
 
-<img src="docs/screenshots/ledger.webp" alt="Ledger's Today screen: how much is short, where the money is across five piles, what is due, and what was written down today" width="820">
+<img src="docs/screenshots/ledger.webp" alt="Ledger's Today screen: the headline figure, where the money is across five piles, what is due, and what was written down today" width="820">
 
 ### Five piles, never added together
 
 |  | What it is | Counts as yours | Spendable today |
 |---|---|---|---|
 | **In hand** | bank, cash, wallet | yes | yes |
-| **Stashed** | savings, money held by family | yes | no, by design |
+| **Set aside** | savings, money held by family | yes | no, by design |
+| **Invested** | stocks, funds, gold | yes | no |
 | **Owed to me** | lent out, plus any interest | yes | no |
 | **I owe** | borrowed money and loans | it is a debt | no |
-| **Promised** | due inside the next 30 days | already counted | set aside |
 
 Lending ₹1,000 leaves your net worth untouched and drops what is in hand by
 ₹1,000. That single distinction is the reason this exists, and there is a test
 that fails if it ever stops being true.
 
-### One number, and it shows its working
+### One number you can check against your bank
 
-**Safe to spend** = in hand, minus everything due in the next 30 days, minus
-your buffer.
+**In hand** = what is in your bank, your pocket and your wallet, from what you
+have logged and nothing else.
 
-It is never asserted without proof. One tap accounts for every rupee between
-the two figures and lists each obligation by name and date. An app that tells
-you a number and refuses to explain it has not earned the right to be believed.
+Nothing is taken off in advance. Bills falling due in the next 30 days are
+listed beside it under Coming up, and they come off when they are logged. A
+figure that reads "short" before anything has happened is one nobody can
+compare with a statement.
+
+Starting fresh, you set each account to what is in it today. That becomes its
+opening figure and never appears in your history as money you received.
 
 ### Logging something costs less than the thing you bought
 
@@ -237,8 +241,8 @@ So that is what Ledger asks for. Then it tells you what it really costs:
 > **₹1,500 repaid as ₹550 × 3 is an effective 78% a year**, not the 10% the
 > headline implies, because what you owe shrinks while the payment does not.
 
-The full instalment schedule is generated, and every upcoming payment is
-subtracted from what is safe to spend today.
+The full instalment schedule is generated, and each upcoming payment is listed
+under Coming up until you log it.
 
 ### Subscriptions that log themselves
 
@@ -246,10 +250,11 @@ The ₹179 you find on a statement four days later and cannot place: that is wha
 this solves.
 
 Add a subscription or auto-debit once with its amount, how often it bills, and
-the date it first charged. Anything you mark as leaving on its own gets written
-into your history on its due date without asking, because the bank takes it
-whether you are watching or not. If your machine was off, it catches up every
-missed charge the next time you open the app.
+the date of its next charge. Nothing before that date is counted. Anything you
+mark as leaving on its own gets written into your history on its due date
+without asking, because the bank takes it whether you are watching or not. If
+your machine was off, it catches up every missed charge the next time you open
+the app.
 
 Any interval works: monthly, quarterly, every six months, yearly, weekly, or a
 custom number of days, weeks, months or years, with an optional end date.
@@ -257,9 +262,8 @@ Month-end billing is handled properly, so something charged on the 31st goes
 31 Jan, 28 Feb, 31 Mar, rather than slipping to the 28th forever.
 
 Things that only *usually* go through can be left as reminders instead: they
-wait on the Repeating page and ask before recording anything. Either way, every
-posted charge is a normal entry you can open, edit or delete, and upcoming ones
-are already subtracted from what is safe to spend.
+wait on the Repeating page until you log them, or until you say you already
+have. Every posted charge is a normal entry you can open, edit or delete.
 
 ### It stays honest when you forget
 

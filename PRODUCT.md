@@ -5,7 +5,7 @@ against a local SQLite file. It holds small, focused applications rather than
 being one large one.
 
 Two are built. **Ledger** is money: what you spent, what you lent, what you owe,
-and what is actually safe to spend. **Signal** is attention: what the channels
+and what you actually have in hand. **Signal** is attention: what the channels
 you chose have published, held as a queue that ends.
 
 They share a file, a lock and a launcher, and nothing else. Most of this brief
@@ -56,8 +56,9 @@ Everything else is in service of that one number.
    unless the user wants one. `chai 20` is a complete transaction.
 3. **Lending is not spending.** Money lent leaves your pocket but stays in your
    net worth. The two must never be conflated.
-4. **The future is part of the present.** A committed instalment is money
-   already spent that has not left yet. It reduces what is safe to spend today.
+4. **A balance moves only when something is logged.** A bill that is coming up
+   is listed beside the balance and never taken off in advance, so the figure can
+   always be checked against a banking app.
 5. **Never lecture.** No budget shaming, no nagging about categories. It
    reports; it does not moralise.
 6. **Truth beats tidiness.** When the app's number and the bank's number
@@ -72,17 +73,18 @@ Five positions, always visible, never merged:
 | Position | Meaning | Affects net worth | Spendable today |
 |---|---|---|---|
 | **In hand** | bank, cash, wallet | yes | yes |
-| **Stashed** | moved somewhere deliberately hard to reach | yes | no |
+| **Set aside** | moved somewhere deliberately hard to reach | yes | no |
+| **Invested** | stocks, funds, gold | yes | no |
 | **Owed to me** | lent out, plus accrued interest | yes | no |
 | **I owe** | borrowed money plus loan principal outstanding | negative | no |
-| **Promised** | obligations due inside the horizon | already counted | subtracted |
 
 Derived:
 
-- `Net worth = In hand + Stashed + Owed to me - I owe`
-- `Safe to spend = In hand - Promised (next 30 days) - buffer`
-- `Daily allowance = Safe to spend / days until money next arrives`
+- `Net worth = In hand + Set aside + Invested + Owed to me - I owe`
 - `Runway = days until In hand hits zero at the trailing burn rate`
+
+Bills falling due in the next 30 days are listed under Coming up. They come off
+In hand when they are logged, not before.
 
 Burn rate counts spending only. Lending, stashing and repaying a loan are not
 burn, and counting them would make the runway lie.

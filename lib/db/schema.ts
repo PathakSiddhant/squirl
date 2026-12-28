@@ -20,7 +20,7 @@ const now = () => Date.now();
  * Money moved to savings or handed to family is not spent, it is moved
  * somewhere deliberately hard to reach. Money put into stocks or a fund is
  * likewise still yours. Both count toward net worth and neither counts toward
- * what is safe to spend today.
+ * what is in hand.
  *
  * `invest` is separate from `parked` because its value moves on its own. A
  * parked balance only changes when you move money; an investment changes when
