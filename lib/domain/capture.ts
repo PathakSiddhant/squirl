@@ -235,7 +235,8 @@ function extractDay(
   }
 
   // "2 aug", "aug 2", "2nd august"
-  const dayMonth = working.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\b/);
+  // The lookbehind keeps the paise of "465.15 jan" from being read as the 15th.
+  const dayMonth = working.match(/(?<![\d.])\b(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\b/);
   if (dayMonth && MONTHS[dayMonth[2]]) {
     const resolved = resolveDayMonth(Number(dayMonth[1]), MONTHS[dayMonth[2]], today);
     if (resolved) {
@@ -243,7 +244,7 @@ function extractDay(
       return resolved;
     }
   }
-  const monthDay = working.match(/\b([a-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?\b/);
+  const monthDay = working.match(/\b([a-z]{3,9})\s+(\d{1,2})(?:st|nd|rd|th)?\b(?!\.\d)/);
   if (monthDay && MONTHS[monthDay[1]]) {
     const resolved = resolveDayMonth(Number(monthDay[2]), MONTHS[monthDay[1]], today);
     if (resolved) {

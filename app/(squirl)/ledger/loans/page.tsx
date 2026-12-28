@@ -3,7 +3,7 @@ import { Bank } from '@phosphor-icons/react/dist/ssr/Bank';
 import { LoanCard, type LoanView } from '@/components/loans/loan-card';
 import { AddLoanButton } from '@/components/loans/new-loan-form';
 import { Empty, PageHeader } from '@/components/ui/primitives';
-import { today as istToday } from '@/lib/date';
+import { formatDay, today as istToday } from '@/lib/date';
 import { formatMoney } from '@/lib/money';
 import { getLoansWithSchedules } from '@/lib/queries/loans';
 import { getAccounts } from '@/lib/queries/reference';
@@ -23,6 +23,11 @@ export default async function LoansPage() {
     (n, e) => n + e.schedule.filter((i) => i.status === 'due').reduce((m, i) => m + i.interestPart, 0),
     0,
   );
+
+  const nextDue = active
+    .map((e) => e.nextDue?.dueOn)
+    .filter((day): day is string => Boolean(day))
+    .sort()[0];
 
   const spendable = accounts.filter((a) => a.kind !== 'parked').map((a) => ({ id: a.id, name: a.name }));
 
@@ -69,16 +74,7 @@ export default async function LoansPage() {
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-3">
           <Stat label="Still to pay" value={formatMoney(outstanding)} />
           <Stat label="Interest still ahead" value={formatMoney(interestAhead)} />
-          <Stat
-            label="Next due"
-            value={
-              active
-                .map((e) => e.nextDue?.dueOn)
-                .filter(Boolean)
-                .sort()[0] ?? 'nothing'
-            }
-            mono={false}
-          />
+          <Stat label="Next due" value={nextDue ? formatDay(nextDue, asOf) : 'nothing'} mono={false} />
         </div>
       ) : null}
 

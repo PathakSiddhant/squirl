@@ -24,7 +24,7 @@ const IDEAS = [
   },
   {
     icon: 'HandHeart',
-    title: 'Stashed',
+    title: 'Set aside',
     plain: 'Your money, deliberately put somewhere annoying to reach.',
     detail:
       'Money moved to savings, or handed to family to hold. It is still completely yours and still counts towards what you are worth. It just does not count as spendable, which is the entire point of putting it there. Most apps call this an expense. It is not one.',

@@ -172,3 +172,13 @@ test('the longest matching category term wins', () => {
   const r = parseCapture('300 order zomato', context);
   assert.equal(r.categoryId, 'c_food');
 });
+
+test('paise in an amount are not read as a day of the month', () => {
+  const before = parseCapture('465.15 jan emi', context);
+  assert.equal(before.amount, 46515);
+  assert.equal(before.day, context.today);
+
+  const after = parseCapture('emi jan 15.50', context);
+  assert.equal(after.amount, 1550);
+  assert.equal(after.day, context.today);
+});

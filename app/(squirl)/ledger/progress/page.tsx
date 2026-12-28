@@ -52,7 +52,7 @@ export default async function ProgressPage() {
         <div className="grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-4">
           <Stat label="Current streak" value={`${stats.streak}`} suffix={stats.streak === 1 ? 'day' : 'days'} />
           <Stat label="Best ever" value={`${stats.bestStreak}`} suffix="days" />
-          <Stat label="Stashed away" value={formatMoney(stats.parked)} />
+          <Stat label="Set aside" value={formatMoney(stats.parked)} />
           <Stat
             label="Milestones"
             value={`${earnedCount(achievements)}`}

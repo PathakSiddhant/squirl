@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db/client';
 import { transactions, type TransactionKind } from '../db/schema';
 import type { DayString } from '../date';
-import { wouldOverdraw, type AccountSeed, type LedgerMovement } from '../domain/position';
+import { wouldOverdraw, type AccountSeed } from '../domain/position';
 import { formatMoney } from '../money';
 import { getMovements } from './ledger';
 import { getAccounts } from './reference';

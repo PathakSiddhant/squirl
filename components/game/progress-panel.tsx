@@ -63,7 +63,7 @@ export function ProgressPanel({
           hint={bestStreak > streak ? `best ${bestStreak}` : streak > 0 ? 'your best yet' : 'start today'}
           icon={<Flame size={12} weight="fill" className={streak > 0 ? 'text-[var(--acorn)]' : 'text-ink-3'} />}
         />
-        <Stat label="Stashed" value={formatMoney(parked)} hint="out of reach" />
+        <Stat label="Set aside" value={formatMoney(parked)} hint="out of reach" />
         <Stat label="Milestones" value={`${earned}`} suffix={`of ${total}`} hint="earned" />
       </div>
 
