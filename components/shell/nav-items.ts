@@ -76,7 +76,7 @@ export const NAV_SECTIONS: NavSection[] = [
         href: '/ledger/settings',
         label: 'Settings',
         icon: 'GearSix',
-        blurb: 'Tune the safe-to-spend maths',
+        blurb: 'Typing shortcuts and your data',
       },
     ],
   },

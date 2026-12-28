@@ -115,28 +115,28 @@ test('nextMilestone returns null when everything is earned', () => {
 
 test('the mascot never scolds, and reports the real situation', () => {
   assert.equal(
-    mascotMood({ entryCount: 0, safeToSpend: 0, isUnderwater: false, runwayDays: null, streak: 0 }).mood,
+    mascotMood({ entryCount: 0, inHand: 0, hasOverdue: false, runwayDays: null, streak: 0 }).mood,
     'new',
   );
   assert.equal(
-    mascotMood({ entryCount: 9, safeToSpend: 0, isUnderwater: true, runwayDays: 2, streak: 3 }).mood,
+    mascotMood({ entryCount: 9, inHand: 0, hasOverdue: true, runwayDays: 2, streak: 3 }).mood,
     'stretched',
   );
   assert.equal(
-    mascotMood({ entryCount: 9, safeToSpend: 100, isUnderwater: false, runwayDays: 3, streak: 3 }).mood,
+    mascotMood({ entryCount: 9, inHand: 100, hasOverdue: false, runwayDays: 3, streak: 3 }).mood,
     'lean',
   );
   assert.equal(
-    mascotMood({ entryCount: 9, safeToSpend: 5000, isUnderwater: false, runwayDays: 40, streak: 12 }).mood,
+    mascotMood({ entryCount: 9, inHand: 5000, hasOverdue: false, runwayDays: 40, streak: 12 }).mood,
     'thriving',
   );
   assert.equal(
-    mascotMood({ entryCount: 9, safeToSpend: 5000, isUnderwater: false, runwayDays: 40, streak: 2 }).mood,
+    mascotMood({ entryCount: 9, inHand: 5000, hasOverdue: false, runwayDays: 40, streak: 2 }).mood,
     'steady',
   );
 
   const words = Object.values(
-    mascotMood({ entryCount: 9, safeToSpend: 0, isUnderwater: true, runwayDays: 1, streak: 0 }),
+    mascotMood({ entryCount: 9, inHand: 0, hasOverdue: true, runwayDays: 1, streak: 0 }),
   ).join(' ');
   for (const banned of ['should', 'too much', 'bad', 'overspent', 'stop']) {
     assert.ok(!words.toLowerCase().includes(banned), `mascot must not say "${banned}"`);

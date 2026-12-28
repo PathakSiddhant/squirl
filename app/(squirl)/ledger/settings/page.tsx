@@ -1,29 +1,13 @@
-import { ExportButton, PreferencesForm } from '@/components/settings/preferences-form';
+import { ExportButton } from '@/components/settings/export-button';
 import { PageHeader, Panel, PanelHeader } from '@/components/ui/primitives';
 import { CAPTURE_EXAMPLES } from '@/lib/domain/capture';
-import { getPreferences } from '@/lib/queries/reference';
 
-export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Settings' };
 
-export default async function SettingsPage() {
-  const preferences = await getPreferences();
-
+export default function SettingsPage() {
   return (
     <div className="space-y-5">
-      <PageHeader title="Settings" subtitle="How the safe-to-spend number is worked out" />
-
-      <Panel>
-        <PanelHeader
-          title="Safe to spend"
-          hint="These three numbers decide the figure on the home screen"
-        />
-        <PreferencesForm
-          horizonDays={preferences.horizonDays}
-          buffer={preferences.buffer}
-          burnWindowDays={preferences.burnWindowDays}
-        />
-      </Panel>
+      <PageHeader title="Settings" subtitle="What the typing bar understands, and your data" />
 
       <Panel>
         <PanelHeader

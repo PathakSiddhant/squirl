@@ -110,7 +110,7 @@ export function PositionStrip({ position }: { position: Position }) {
       {open ? (
         <div className="mt-2 rounded-md border border-line bg-surface px-4 py-3.5">
           <p className="max-w-[70ch] text-[0.875rem] leading-relaxed text-ink-2">
-            These four never get added into a single balance, because they behave differently.
+            These five never get added into a single balance, because they behave differently.
             Money you <strong className="font-medium text-ink">stashed</strong> is still yours and
             still counts towards what you are worth, but you deliberately made it hard to reach, so
             it is not spendable. Money you <strong className="font-medium text-ink">lent</strong> is

@@ -1,14 +1,13 @@
-import { addDays, daysBetween, type DayString } from '../date';
-import { atLeastZero, sum, type Paise } from '../money';
+import { addDays, type DayString } from '../date';
+import { sum, type Paise } from '../money';
 import type { AccountKind, TransactionKind } from '../db/schema';
 
 /**
- * Where the money actually is, and how much of it is genuinely yours to spend.
+ * Where the money actually is.
  *
- * The whole app exists to answer one question correctly: how much can I spend
- * right now without breaking a promise I already made. Everything here feeds
- * that number, and every input to it is shown in the UI so it is never a
- * mystery figure the user has to take on faith.
+ * A balance only ever moves when something is logged. What is due later is
+ * listed beside it and never taken off in advance: a figure that reads "short
+ * by" before anything has happened is one nobody can check against their bank.
  */
 
 // -------------------------------------------------------------- balances
@@ -160,9 +159,7 @@ export interface PositionInput {
    */
   loanLiabilityOutstanding: Paise;
   commitments: Commitment[];
-  /** Untouchable floor the user never wants to dip below. */
-  buffer: Paise;
-  /** How far ahead a promise counts against today. */
+  /** How far ahead something counts as coming up. */
   horizonDays: number;
 }
 
@@ -177,13 +174,8 @@ export interface Position {
   owedToMe: Paise;
   iOwe: Paise;
   netWorth: Paise;
-  /** Promises falling due inside the horizon, plus anything already overdue. */
+  /** Falling due inside the horizon or already overdue. Not yet taken off anything. */
   committed: Paise;
-  buffer: Paise;
-  safeToSpend: Paise;
-  /** True when commitments already exceed what is in hand. */
-  isUnderwater: boolean;
-  shortfall: Paise;
   commitments: Commitment[];
   horizonEndsOn: DayString;
   balances: Map<string, Paise>;
@@ -212,7 +204,6 @@ export function computePosition(input: PositionInput): Position {
 
   const committed = sum(relevant.map((c) => c.amount));
   const iOwe = input.owedByMeToPeople + input.loanLiabilityOutstanding;
-  const headroom = inHand - committed - input.buffer;
 
   return {
     asOf: input.asOf,
@@ -223,10 +214,6 @@ export function computePosition(input: PositionInput): Position {
     iOwe,
     netWorth: inHand + parked + invested + input.owedToMe - iOwe,
     committed,
-    buffer: input.buffer,
-    safeToSpend: atLeastZero(headroom),
-    isUnderwater: headroom < 0,
-    shortfall: atLeastZero(-headroom),
     commitments: relevant,
     horizonEndsOn,
     balances,
@@ -260,28 +247,12 @@ export interface Runway {
 
 export function computeRunway(position: Position, dailyBurn: Paise): Runway {
   if (dailyBurn <= 0) return { days: null, emptyOn: null, dailyBurn };
-  const days = Math.floor(position.inHand / dailyBurn);
+  const days = Math.max(0, Math.floor(position.inHand / dailyBurn));
   return {
     days,
     emptyOn: addDays(position.asOf, days),
     dailyBurn,
   };
-}
-
-/**
- * What a day can cost between now and the next money arriving.
- *
- * Framed as an observation, never as a budget: the brief explicitly rejected
- * monthly limits. When nothing is expected, it falls back to the horizon so
- * the number still means something.
- */
-export function dailyAllowance(
-  position: Position,
-  nextIncomeOn: DayString | null,
-): { perDay: Paise; untilDay: DayString; days: number } {
-  const untilDay = nextIncomeOn && nextIncomeOn > position.asOf ? nextIncomeOn : position.horizonEndsOn;
-  const days = Math.max(1, daysBetween(position.asOf, untilDay));
-  return { perDay: Math.floor(position.safeToSpend / days), untilDay, days };
 }
 
 // ------------------------------------------------------------ day rollup

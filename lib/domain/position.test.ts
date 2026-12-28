@@ -7,7 +7,6 @@ import {
   burnRate,
   computePosition,
   computeRunway,
-  dailyAllowance,
   loggingStreak,
   summariseDays,
   wouldOverdraw,
@@ -78,7 +77,6 @@ test('lending leaves net worth intact but takes the money out of hand', () => {
     owedByMeToPeople: 0,
     loanLiabilityOutstanding: 0,
     commitments: [],
-    buffer: 0,
     horizonDays: 30,
   });
 
@@ -90,7 +88,6 @@ test('lending leaves net worth intact but takes the money out of hand', () => {
     owedByMeToPeople: 0,
     loanLiabilityOutstanding: 0,
     commitments: [],
-    buffer: 0,
     horizonDays: 30,
   });
 
@@ -99,7 +96,7 @@ test('lending leaves net worth intact but takes the money out of hand', () => {
   assert.equal(position.owedToMe, 100000);
 });
 
-test('parked money counts toward net worth but never toward safe to spend', () => {
+test('parked money counts toward net worth but never toward what is in hand', () => {
   const position = computePosition({
     asOf: '2026-08-03',
     accounts,
@@ -108,19 +105,17 @@ test('parked money counts toward net worth but never toward safe to spend', () =
     owedByMeToPeople: 0,
     loanLiabilityOutstanding: 0,
     commitments: [],
-    buffer: 0,
     horizonDays: 30,
   });
 
   assert.equal(position.parked, 1500000);
   assert.equal(position.inHand, 473000);
   assert.equal(position.netWorth, 1973000);
-  assert.equal(position.safeToSpend, 473000, 'the 15k with parents is not spendable');
 });
 
 test('investing is a move, not a spend, and gains are not income', () => {
   const base = { asOf: '2026-08-10', accounts, owedToMe: 0, owedByMeToPeople: 0,
-    loanLiabilityOutstanding: 0, commitments: [], buffer: 0, horizonDays: 30 };
+    loanLiabilityOutstanding: 0, commitments: [], horizonDays: 30 };
 
   const before = computePosition({ ...base, movements: brief });
 
@@ -131,7 +126,6 @@ test('investing is a move, not a spend, and gains are not income', () => {
   assert.equal(after.netWorth, before.netWorth, 'investing does not change what you are worth');
   assert.equal(after.inHand, before.inHand - 150000, 'it does leave your pocket');
   assert.equal(after.invested, 150000);
-  assert.equal(after.safeToSpend, before.safeToSpend - 150000, 'and is no longer spendable');
 
   // The holding is now worth 1,800. That is a gain, recorded against the account.
   const grown = [...invested, move('2026-08-09', 'adjust_up', 30000, 'stocks')];
@@ -152,7 +146,7 @@ test('a gain on an investment is not counted as burn', () => {
   assert.equal(burnRate(movements, '2026-08-07', 7), 10000);
 });
 
-test('commitments inside the horizon reduce what is safe to spend', () => {
+test('only commitments inside the horizon are listed, and none comes off in advance', () => {
   const commitments: Commitment[] = [
     { id: 'i1', label: 'EMI 1 of 3', dueOn: '2026-08-20', amount: 55000, source: 'installment', isOverdue: false },
     { id: 'i2', label: 'EMI 2 of 3', dueOn: '2026-09-20', amount: 55000, source: 'installment', isOverdue: false },
@@ -167,14 +161,13 @@ test('commitments inside the horizon reduce what is safe to spend', () => {
     owedByMeToPeople: 0,
     loanLiabilityOutstanding: 110000,
     commitments,
-    buffer: 0,
     horizonDays: 30,
   });
 
   // Only the EMIs inside 30 days count: 20 Aug and 2 Sep is past, so one only.
   assert.equal(position.commitments.length, 1);
   assert.equal(position.committed, 55000);
-  assert.equal(position.safeToSpend, 473000 - 55000);
+  assert.equal(position.inHand, 473000, 'nothing is taken off before it is logged');
   assert.equal(position.iOwe, 110000);
 });
 
@@ -190,30 +183,28 @@ test('an overdue commitment still counts however far back it slipped', () => {
     owedByMeToPeople: 0,
     loanLiabilityOutstanding: 55000,
     commitments,
-    buffer: 0,
     horizonDays: 30,
   });
   assert.equal(position.committed, 55000);
 });
 
-test('the buffer is subtracted and shortfall is reported when underwater', () => {
+test('a bill bigger than what is held leaves the balance alone', () => {
   const position = computePosition({
     asOf: '2026-08-03',
     accounts,
-    movements: brief,
+    movements: [],
     owedToMe: 0,
     owedByMeToPeople: 0,
     loanLiabilityOutstanding: 0,
     commitments: [
-      { id: 'x', label: 'rent', dueOn: '2026-08-10', amount: 500000, source: 'recurring', isOverdue: false },
+      { id: 'x', label: 'sub', dueOn: '2026-08-20', amount: 69900, source: 'recurring', isOverdue: false },
     ],
-    buffer: 50000,
     horizonDays: 30,
   });
 
-  assert.equal(position.safeToSpend, 0, 'never reports a negative amount as spendable');
-  assert.equal(position.isUnderwater, true);
-  assert.equal(position.shortfall, 500000 + 50000 - 473000);
+  assert.equal(position.inHand, 0);
+  assert.equal(position.netWorth, 0);
+  assert.equal(position.committed, 69900);
 });
 
 test('burn rate counts spending only, not lending or transfers', () => {
@@ -236,7 +227,6 @@ test('runway divides what is in hand by the burn rate', () => {
     owedByMeToPeople: 0,
     loanLiabilityOutstanding: 0,
     commitments: [],
-    buffer: 0,
     horizonDays: 30,
   });
 
@@ -245,30 +235,6 @@ test('runway divides what is in hand by the burn rate', () => {
   assert.equal(runway.emptyOn, '2026-09-19');
 
   assert.deepEqual(computeRunway(position, 0), { days: null, emptyOn: null, dailyBurn: 0 });
-});
-
-test('daily allowance stretches to the next money arriving', () => {
-  const position = computePosition({
-    asOf: '2026-08-03',
-    accounts,
-    movements: brief,
-    owedToMe: 0,
-    owedByMeToPeople: 0,
-    loanLiabilityOutstanding: 0,
-    commitments: [],
-    buffer: 0,
-    horizonDays: 30,
-  });
-
-  // 4,730 across the 29 days to the next stipend.
-  const untilStipend = dailyAllowance(position, '2026-09-01');
-  assert.equal(untilStipend.days, 29);
-  assert.equal(untilStipend.perDay, Math.floor(473000 / 29));
-
-  // With nothing expected it falls back to the horizon rather than dividing by zero.
-  const fallback = dailyAllowance(position, null);
-  assert.equal(fallback.untilDay, '2026-09-02');
-  assert.ok(fallback.perDay > 0);
 });
 
 test('day summaries exclude transfers so charts do not double count', () => {

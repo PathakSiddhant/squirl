@@ -69,12 +69,6 @@ export const SEED_CATEGORIES: SeedCategory[] = [
 ];
 
 export const SEED_SETTINGS: Record<string, string> = {
-  /** Days ahead a promise counts against today. */
-  horizonDays: '30',
-  /** Untouchable floor, in paise. 500 rupees by default. */
-  buffer: '50000',
-  /** Trailing window for the burn rate, in days. */
-  burnWindowDays: '7',
   theme: 'system',
   onboarded: 'false',
 };

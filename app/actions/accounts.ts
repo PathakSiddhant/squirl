@@ -25,7 +25,6 @@ import { getAllAccounts } from '@/lib/queries/reference';
 import {
   accountInput,
   fromZodError,
-  preferencesInput,
   reconcileInput,
   type ActionResult,
 } from '@/lib/validation';
@@ -121,24 +120,6 @@ export async function reconcileAccount(
 
   refreshAll();
   return { ok: true, data: { difference } };
-}
-
-export async function savePreferences(
-  input: z.input<typeof preferencesInput>,
-): Promise<ActionResult> {
-  const parsed = preferencesInput.safeParse(input);
-  if (!parsed.success) return fromZodError(parsed.error);
-
-  const entries = Object.entries(parsed.data);
-  for (const [key, value] of entries) {
-    await db
-      .insert(settings)
-      .values({ key, value: String(value) })
-      .onConflictDoUpdate({ target: settings.key, set: { value: String(value), updatedAt: Date.now() } });
-  }
-
-  refreshAll();
-  return { ok: true, data: undefined };
 }
 
 /** A full JSON snapshot. Your data, in a file you own. */

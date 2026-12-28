@@ -1,10 +1,9 @@
 import { asc, isNull } from 'drizzle-orm';
 
 import { db } from '../db/client';
-import { accounts, categories, people, settings } from '../db/schema';
-import { SEED_SETTINGS } from '../db/seed-data';
+import { accounts, categories, people } from '../db/schema';
 
-/** Lookup data every page needs: accounts, categories, people, preferences. */
+/** Lookup data every page needs: accounts, categories, people. */
 
 export async function getAccounts() {
   return db.select().from(accounts).where(isNull(accounts.archivedAt)).orderBy(asc(accounts.sortOrder));
@@ -24,28 +23,6 @@ export async function getCategories() {
 
 export async function getPeople() {
   return db.select().from(people).where(isNull(people.archivedAt)).orderBy(asc(people.name));
-}
-
-export interface Preferences {
-  horizonDays: number;
-  buffer: number;
-  burnWindowDays: number;
-  theme: string;
-  onboarded: boolean;
-}
-
-export async function getPreferences(): Promise<Preferences> {
-  const rows = await db.select().from(settings);
-  const map = new Map(rows.map((r) => [r.key, r.value]));
-  const read = (key: keyof typeof SEED_SETTINGS) => map.get(key) ?? SEED_SETTINGS[key];
-
-  return {
-    horizonDays: Number(read('horizonDays')) || 30,
-    buffer: Number(read('buffer')) || 0,
-    burnWindowDays: Number(read('burnWindowDays')) || 7,
-    theme: read('theme'),
-    onboarded: read('onboarded') === 'true',
-  };
 }
 
 /** Everything the quick-capture parser needs to resolve names to ids. */

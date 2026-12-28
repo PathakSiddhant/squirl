@@ -115,12 +115,6 @@ export const reconcileInput = z.object({
   note: z.string().max(280).nullable().optional(),
 });
 
-export const preferencesInput = z.object({
-  horizonDays: z.number().int().min(1).max(365),
-  buffer: z.number().int().min(0),
-  burnWindowDays: z.number().int().min(1).max(90),
-});
-
 export type ActionResult<T = void> =
   | { ok: true; data: T }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };

@@ -25,8 +25,8 @@ export default async function ProgressPage() {
 
   const mood = mascotMood({
     entryCount: stats.entryCount,
-    safeToSpend: overview.position.safeToSpend,
-    isUnderwater: overview.position.isUnderwater,
+    inHand: overview.position.inHand,
+    hasOverdue: overview.position.commitments.some((c) => c.isOverdue),
     runwayDays: overview.runway.days,
     streak: stats.streak,
   });

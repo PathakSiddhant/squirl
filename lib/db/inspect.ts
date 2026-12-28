@@ -22,12 +22,9 @@ async function main() {
   line('net worth', formatMoney(p.netWorth));
   console.log(`${'-'.repeat(42)}`);
   line('committed', formatMoney(p.committed));
-  line('buffer', formatMoney(p.buffer));
-  line('SAFE TO SPEND', formatMoney(p.safeToSpend));
   console.log(`${'-'.repeat(42)}`);
   line('daily burn', formatMoney(o.runway.dailyBurn));
   line('runway', o.runway.days === null ? 'no spending yet' : `${o.runway.days} days`);
-  line('a day until next money', formatMoney(o.allowance.perDay));
   line('logging streak', `${o.streak} days`);
 
   console.log('\naccounts');

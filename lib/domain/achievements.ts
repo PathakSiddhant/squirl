@@ -245,8 +245,8 @@ export type MascotMood = 'new' | 'lean' | 'steady' | 'thriving' | 'stretched';
 
 export function mascotMood(input: {
   entryCount: number;
-  safeToSpend: Paise;
-  isUnderwater: boolean;
+  inHand: Paise;
+  hasOverdue: boolean;
   runwayDays: number | null;
   streak: number;
 }): { mood: MascotMood; title: string; body: string } {
@@ -257,11 +257,11 @@ export function mascotMood(input: {
       body: 'Log the first thing and this whole page comes alive.',
     };
   }
-  if (input.isUnderwater) {
+  if (input.hasOverdue) {
     return {
       mood: 'stretched',
-      title: 'Stretched thin',
-      body: 'What you owe in the next month is more than what you are holding. Worth a plan.',
+      title: 'Something is past its date',
+      body: 'Have a look at what is coming up, and log it once it goes through.',
     };
   }
   if (input.runwayDays !== null && input.runwayDays < 7) {
@@ -271,16 +271,16 @@ export function mascotMood(input: {
       body: 'At the current pace the money in hand runs out inside a week.',
     };
   }
-  if (input.streak >= 7 && input.safeToSpend > 0) {
+  if (input.streak >= 7 && input.inHand > 0) {
     return {
       mood: 'thriving',
       title: 'Well fed',
-      body: 'Logging consistently and comfortably inside your means.',
+      body: 'Logging consistently, with money in hand.',
     };
   }
   return {
     mood: 'steady',
     title: 'Steady',
-    body: 'Everything promised is covered. Keep logging and the picture sharpens.',
+    body: 'Nothing is overdue. Keep logging and the picture sharpens.',
   };
 }

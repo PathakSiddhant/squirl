@@ -7,7 +7,6 @@ import {
   burnRate,
   computePosition,
   computeRunway,
-  dailyAllowance,
   loggingStreak,
   summariseDays,
   type Commitment,
@@ -18,12 +17,17 @@ import { duePostings } from '../domain/recurring';
 import { debtTotals, getDebtsWithPositions, type DebtWithPosition } from './debts';
 import { getLedgerEntries, getLoggedDays, getMovements, type LedgerEntry } from './ledger';
 import { activeLoans, getLoansWithSchedules, type LoanWithSchedule } from './loans';
-import { getAccounts, getPreferences } from './reference';
+import { getAccounts } from './reference';
+
+/** How far ahead the home screen looks for what is coming up. */
+const HORIZON_DAYS = 30;
+/** Trailing days behind the daily spending average. */
+const BURN_WINDOW_DAYS = 7;
 
 /**
  * The single call behind the home screen.
  *
- * Everything the hero number depends on is loaded here and passed through the
+ * Everything the headline depends on is loaded here and passed through the
  * pure engines, so the number on screen is always reproducible from data the
  * page also has, and can be broken down for the user rather than asserted.
  */
@@ -32,14 +36,12 @@ export interface Overview {
   asOf: DayString;
   position: Position;
   runway: Runway;
-  allowance: ReturnType<typeof dailyAllowance>;
   todayEntries: LedgerEntry[];
   todayIn: number;
   todayOut: number;
   streak: number;
   debts: DebtWithPosition[];
   loans: LoanWithSchedule[];
-  nextIncomeOn: DayString | null;
   recentDays: Array<{ day: DayString; in: number; out: number; net: number; count: number }>;
   accounts: Awaited<ReturnType<typeof getAccounts>>;
   balances: Map<string, number>;
@@ -47,8 +49,6 @@ export interface Overview {
 }
 
 export async function getOverview(asOf: DayString = istToday()): Promise<Overview> {
-  const preferences = await getPreferences();
-
   const [accountRows, movements, debtEntries, loanEntries, recurringRows, loggedDays, todayEntries] =
     await Promise.all([
       getAccounts(),
@@ -60,7 +60,7 @@ export async function getOverview(asOf: DayString = istToday()): Promise<Overvie
       getLedgerEntries({ from: asOf, to: asOf, limit: 100 }),
     ]);
 
-  const horizonEnd = addDays(asOf, preferences.horizonDays);
+  const horizonEnd = addDays(asOf, HORIZON_DAYS);
   const commitments = buildCommitments(loanEntries, debtEntries, recurringRows, asOf, horizonEnd);
   const totals = debtTotals(debtEntries);
 
@@ -72,12 +72,10 @@ export async function getOverview(asOf: DayString = istToday()): Promise<Overvie
     owedByMeToPeople: totals.owedByMe,
     loanLiabilityOutstanding: activeLoans(loanEntries).reduce((n, l) => n + l.liabilityOutstanding, 0),
     commitments,
-    buffer: preferences.buffer,
-    horizonDays: preferences.horizonDays,
+    horizonDays: HORIZON_DAYS,
   });
 
-  const dailyBurn = burnRate(movements, asOf, preferences.burnWindowDays);
-  const nextIncome = recurringRows.find((r) => r.kind === 'income' && r.nextDueOn >= asOf);
+  const dailyBurn = burnRate(movements, asOf, BURN_WINDOW_DAYS);
 
   const summaries = summariseDays(movements);
   const recentDays = [];
@@ -92,14 +90,12 @@ export async function getOverview(asOf: DayString = istToday()): Promise<Overvie
     asOf,
     position,
     runway: computeRunway(position, dailyBurn),
-    allowance: dailyAllowance(position, nextIncome?.nextDueOn ?? null),
     todayEntries,
     todayIn: todaySummary?.in ?? 0,
     todayOut: todaySummary?.out ?? 0,
     streak: loggingStreak(loggedDays, asOf),
     debts: debtEntries,
     loans: loanEntries,
-    nextIncomeOn: nextIncome?.nextDueOn ?? null,
     recentDays,
     accounts: accountRows,
     balances: position.balances,
@@ -108,7 +104,7 @@ export async function getOverview(asOf: DayString = istToday()): Promise<Overvie
 }
 
 /**
- * Everything already promised away inside the horizon.
+ * Everything coming up inside the horizon.
  *
  * Three sources, all of them real obligations rather than predictions:
  * unpaid loan installments, borrowed money with a due date, and active
@@ -151,8 +147,8 @@ function buildCommitments(
   }
 
   // Every charge falling inside the horizon counts, not just the next one. A
-  // weekly subscription hits four times in a month, and reserving one week of
-  // it would overstate what is safe to spend.
+  // weekly subscription hits four times in a month, and listing one week of
+  // it would understate what is coming.
   const OUTFLOWS = new Set(['expense', 'transfer', 'settle', 'loan_payment']);
   for (const rule of recurringRows) {
     if (!OUTFLOWS.has(rule.kind)) continue;

@@ -83,17 +83,11 @@ export const APPS: SquirlApp[] = [
       const spent = days.reduce((total, day) => total + day.out, 0);
 
       return {
-        tone: position.isUnderwater ? 'attention' : 'normal',
+        tone: position.inHand < 0 || position.commitments.some((c) => c.isOverdue) ? 'attention' : 'normal',
         stats: [
-          position.isUnderwater
-            ? {
-                label: 'Short by',
-                value: formatMoney(position.shortfall),
-                note: 'more promised than held',
-              }
-            : { label: 'Safe to spend', value: formatMoney(position.safeToSpend), note: 'today' },
+          { label: 'In hand', value: formatMoney(position.inHand), note: 'logged so far' },
           { label: 'Net worth', value: formatMoney(position.netWorth), note: 'everything, minus debt' },
-          { label: 'Promised', value: formatMoney(position.committed), note: 'due in 30 days' },
+          { label: 'Coming up', value: formatMoney(position.committed), note: 'due in 30 days' },
         ],
         trend: days.map((day) => day.out),
         trendLabel: 'Spending, last 14 days',

@@ -6,11 +6,12 @@ import { QuickCapture } from '@/components/capture/quick-capture';
 import { ProgressPanel } from '@/components/game/progress-panel';
 import { AddEntryButton, EntryList } from '@/components/ledger/entry-list';
 import { PositionStrip } from '@/components/today/position-strip';
-import { SafeToSpend } from '@/components/today/safe-to-spend';
+import { InHand } from '@/components/today/in-hand';
 import { Panel, PanelHeader } from '@/components/ui/primitives';
 import { SpendSparkline } from '@/components/charts/spend-sparkline';
-import { formatDayLong, formatRelativeDay } from '@/lib/date';
+import { formatDay, formatDayLong, formatRelativeDay } from '@/lib/date';
 import { earnedCount, mascotMood, nextMilestone } from '@/lib/domain/achievements';
+import type { Commitment } from '@/lib/domain/position';
 import { formatMoney } from '@/lib/money';
 import { debtTotals, getDebtsWithPositions } from '@/lib/queries/debts';
 import { getOverview } from '@/lib/queries/overview';
@@ -27,7 +28,7 @@ export default async function TodayPage() {
   await catchUpAutoPosted();
 
   const [overview, captureContext] = await Promise.all([getOverview(), getCaptureContext()]);
-  const { position, runway, allowance } = overview;
+  const { position, runway } = overview;
 
   const totals = debtTotals(await getDebtsWithPositions(overview.asOf));
   const { stats, achievements } = await getAchievements(overview.asOf, {
@@ -39,8 +40,8 @@ export default async function TodayPage() {
 
   const mood = mascotMood({
     entryCount: stats.entryCount,
-    safeToSpend: position.safeToSpend,
-    isUnderwater: position.isUnderwater,
+    inHand: position.inHand,
+    hasOverdue: position.commitments.some((c) => c.isOverdue),
     runwayDays: runway.days,
     streak: stats.streak,
   });
@@ -51,9 +52,18 @@ export default async function TodayPage() {
     people: captureContext.people,
   };
 
-  if (stats.entryCount === 0) {
-    return <FirstRun context={{ today: overview.asOf, ...captureContext }} />;
+  if (stats.entryCount === 0 && position.netWorth === 0) {
+    return (
+      <FirstRun
+        context={{ today: overview.asOf, ...captureContext }}
+        comingUp={overview.dueSoon}
+      />
+    );
   }
+
+  const spendable = overview.accounts
+    .filter((a) => a.kind !== 'parked' && a.kind !== 'invest')
+    .map((a) => ({ id: a.id, name: a.name, balance: overview.balances.get(a.id) ?? 0 }));
 
   return (
     <div className="space-y-5">
@@ -86,18 +96,7 @@ export default async function TodayPage() {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.15fr_1fr]">
-        <SafeToSpend
-          safeToSpend={position.safeToSpend}
-          inHand={position.inHand}
-          committed={position.committed}
-          buffer={position.buffer}
-          shortfall={position.shortfall}
-          isUnderwater={position.isUnderwater}
-          commitments={position.commitments}
-          perDay={allowance.perDay}
-          untilDay={allowance.untilDay}
-          days={allowance.days}
-        />
+        <InHand inHand={position.inHand} accounts={spendable} />
 
         <ProgressPanel
           mood={mood}
@@ -147,12 +146,20 @@ export default async function TodayPage() {
               hint={
                 overview.dueSoon.length === 0
                   ? 'Nothing due in the next 30 days'
-                  : 'Already set aside from the number above'
+                  : `${formatMoney(position.committed)} due, not taken off until you log it`
+              }
+              action={
+                <Link
+                  href="/ledger/repeating"
+                  className="inline-flex items-center gap-1 text-[0.8125rem] text-ink-2 hover:text-ink"
+                >
+                  Repeating <ArrowRight size={12} />
+                </Link>
               }
             />
             {overview.dueSoon.length === 0 ? (
               <p className="px-4 pb-5 text-[0.875rem] text-ink-3">
-                No instalments or repayments are due, so everything in hand is genuinely yours.
+                No bills, instalments or repayments are due in the next 30 days.
               </p>
             ) : (
               <ul className="divide-y divide-line border-t border-line">
@@ -205,7 +212,13 @@ export default async function TodayPage() {
  * the one idea, gives three things to type, and gets out of the way the moment
  * anything is logged.
  */
-function FirstRun({ context }: { context: React.ComponentProps<typeof QuickCapture>['context'] }) {
+function FirstRun({
+  context,
+  comingUp,
+}: {
+  context: React.ComponentProps<typeof QuickCapture>['context'];
+  comingUp: Commitment[];
+}) {
   const examples = [
     ['chai 20', 'Something you bought'],
     ['+20000 stipend', 'Money that came in'],
@@ -225,9 +238,40 @@ function FirstRun({ context }: { context: React.ComponentProps<typeof QuickCaptu
         </p>
       </div>
 
-      <div className="mt-6">
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-surface px-4 py-3">
+        <p className="max-w-[44ch] text-[0.875rem] text-ink-2">
+          Start with what you have now. It sets your balance without adding anything to History.
+        </p>
+        <Link
+          href="/ledger/accounts"
+          className="inline-flex items-center gap-1 rounded-sm bg-ink px-3 py-1.5 text-[0.8125rem] font-medium text-ink-invert hover:opacity-90"
+        >
+          Set my balances <ArrowRight size={12} />
+        </Link>
+      </div>
+
+      <div className="mt-3">
         <QuickCapture context={context} autoFocus />
       </div>
+
+      {comingUp.length > 0 ? (
+        <div className="mt-6 overflow-hidden rounded-md border border-line bg-surface">
+          <p className="border-b border-line px-4 py-2.5 text-[0.8125rem] font-medium text-ink">
+            Coming up, not taken off anything yet
+          </p>
+          <ul className="divide-y divide-line">
+            {comingUp.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="truncate text-[0.875rem] text-ink">{item.label}</span>
+                <span className="shrink-0 text-[0.8125rem] text-ink-3">
+                  <span className="money text-ink-2">{formatMoney(item.amount)}</span> on{' '}
+                  {formatDay(item.dueOn, context.today)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="mt-6 overflow-hidden rounded-md border border-line bg-surface">
         <p className="border-b border-line px-4 py-2.5 text-[0.8125rem] font-medium text-ink">

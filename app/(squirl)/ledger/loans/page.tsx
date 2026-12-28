@@ -87,7 +87,7 @@ export default async function LoansPage() {
           <Empty
             icon={<Bank size={22} />}
             title="No loans"
-            body="Add one and Squirl builds the full installment schedule, then counts every upcoming payment against what is safe to spend today."
+            body="Add one and Squirl builds the full installment schedule, then lists each payment under what is coming up."
           />
         </div>
       ) : (

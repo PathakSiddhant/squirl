@@ -151,7 +151,7 @@ export function sum(values: Array<Paise | null | undefined>): Paise {
   return total;
 }
 
-/** Clamps to zero. Used wherever a negative would be nonsense, like "safe to spend". */
+/** Clamps to zero. Used wherever a negative would be nonsense. */
 export function atLeastZero(value: Paise): Paise {
   return value > 0 ? value : 0;
 }

@@ -57,7 +57,7 @@ export default async function AccountsPage() {
         <Panel>
           <PanelHeader
             title="Set aside"
-            hint="Yours, deliberately hard to reach. Counts towards net worth, never towards what is safe to spend."
+            hint="Yours, deliberately hard to reach. Counts towards net worth, never towards what is in hand."
             action={
               <span className="money text-[1.0625rem] text-[var(--parked-text)]">
                 {formatMoney(position.parked)}
