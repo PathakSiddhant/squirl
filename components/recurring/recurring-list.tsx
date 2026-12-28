@@ -126,7 +126,7 @@ function Row({ row, today, onEdit }: { row: RecurringRow; today: DayString; onEd
               ? 'finished'
               : !row.active
                 ? 'paused'
-                : `next ${formatRelativeDay(row.nextDueOn, today)}`}
+                : `${row.nextDueOn <= today ? 'due' : 'next'} ${formatRelativeDay(row.nextDueOn, today)}`}
           </p>
         </div>
       </div>
