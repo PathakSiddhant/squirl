@@ -4,7 +4,12 @@ import { Lightning } from '@phosphor-icons/react/dist/csr/Lightning';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
-import { deleteRecurring, postRecurringNow, setRecurringActive } from '@/app/actions/recurring';
+import {
+  deleteRecurring,
+  postRecurringNow,
+  setRecurringActive,
+  skipRecurringOnce,
+} from '@/app/actions/recurring';
 import { cn } from '@/lib/cn';
 import { formatDay, formatRelativeDay, type DayString } from '@/lib/date';
 import { describeInterval } from '@/lib/domain/recurring';
@@ -152,13 +157,26 @@ function Row({ row, today, onEdit }: { row: RecurringRow; today: DayString; onEd
           >
             Yes, log it
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={pending}
+            onClick={() =>
+              startTransition(async () => {
+                const result = await skipRecurringOnce(row.id, today);
+                if (result.ok) toast.success('Cleared, nothing added');
+                else toast.error(result.error);
+              })
+            }
+          >
+            Already logged it
+          </Button>
         </div>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2">
         <span className="mr-auto text-[0.75rem] text-ink-3">
           {formatMoney(row.perYear)} a year
-          {row.postedCount > 0 ? ` · ${row.postedCount} logged so far` : ''}
           {row.lastPostedOn ? ` · last ${formatDay(row.lastPostedOn, today)}` : ''}
         </span>
 

@@ -9,6 +9,7 @@ import { db } from '@/lib/db/client';
 import { newId } from '@/lib/db/id';
 import { INTERVAL_UNITS, recurring, transactions, type Recurring } from '@/lib/db/schema';
 import { duePostings, nextDueOn } from '@/lib/domain/recurring';
+import { findOverdraft } from '@/lib/queries/overdraft';
 import { dayField, fromZodError, PAYMENT_METHOD_ENUM, type ActionResult } from '@/lib/validation';
 
 function refreshAll() {
@@ -46,10 +47,14 @@ const recurringInput = z
 
 export type RecurringInput = z.input<typeof recurringInput>;
 
+const PAST_DATE = 'Pick today or a later date. Nothing before it is counted.';
+
 export async function createRecurring(input: RecurringInput): Promise<ActionResult<{ id: string }>> {
   const parsed = recurringInput.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const v = parsed.data;
+
+  if (v.startsOn < istToday()) return { ok: false, error: PAST_DATE };
 
   const id = newId('rec');
   await db.insert(recurring).values({
@@ -87,14 +92,14 @@ export async function updateRecurring(
   const [existing] = await db.select().from(recurring).where(eq(recurring.id, id)).limit(1);
   if (!existing) return { ok: false, error: 'That one no longer exists' };
 
-  // Changing the schedule re-derives the pointer from what has already posted,
-  // so editing an amount never silently re-charges past months.
-  const schedule = {
-    startsOn: v.startsOn,
-    intervalUnit: v.intervalUnit,
-    intervalCount: v.intervalCount,
-    endsOn: v.endsOn ?? null,
-  };
+  // The form sends the next charge date. A new date or interval starts the
+  // schedule again from there; anything else leaves it exactly where it was,
+  // so editing an amount never re-charges or skips a month.
+  const moved = v.startsOn !== existing.nextDueOn;
+  const reshaped =
+    v.intervalUnit !== existing.intervalUnit || v.intervalCount !== existing.intervalCount;
+  if (moved && v.startsOn < istToday()) return { ok: false, error: PAST_DATE };
+  const restart = moved || reshaped;
 
   await db
     .update(recurring)
@@ -107,9 +112,10 @@ export async function updateRecurring(
       categoryId: v.kind === 'transfer' ? null : (v.categoryId ?? null),
       intervalUnit: v.intervalUnit,
       intervalCount: v.intervalCount,
-      startsOn: v.startsOn,
+      startsOn: restart ? v.startsOn : existing.startsOn,
       endsOn: v.endsOn ?? null,
-      nextDueOn: nextDueOn(schedule, existing.postedCount) ?? v.startsOn,
+      postedCount: restart ? 0 : existing.postedCount,
+      nextDueOn: v.startsOn,
       autoPost: v.autoPost,
       method: v.method,
       note: v.note ?? null,
@@ -157,7 +163,13 @@ async function post(rule: Recurring, days: DayString[]): Promise<number> {
   if (days.length === 0) return 0;
 
   await db.insert(transactions).values(days.map((day) => rowFor(rule, day)));
+  await advance(rule, days);
 
+  return days.length;
+}
+
+/** Moves a rule past the given charges. */
+async function advance(rule: Recurring, days: DayString[]): Promise<void> {
   const postedCount = rule.postedCount + days.length;
   const schedule = {
     startsOn: rule.startsOn,
@@ -175,8 +187,25 @@ async function post(rule: Recurring, days: DayString[]): Promise<number> {
       active: nextDueOn(schedule, postedCount) !== null,
     })
     .where(eq(recurring.id, rule.id));
+}
 
-  return days.length;
+/**
+ * For a charge that was already written down by hand: clears the oldest due one
+ * without adding it a second time.
+ */
+export async function skipRecurringOnce(
+  id: string,
+  asOf: DayString = istToday(),
+): Promise<ActionResult> {
+  const [rule] = await db.select().from(recurring).where(eq(recurring.id, id)).limit(1);
+  if (!rule) return { ok: false, error: 'That one no longer exists' };
+
+  const [oldest] = duePostings(rule, rule.postedCount, asOf);
+  if (!oldest) return { ok: false, error: 'Nothing is due on this yet' };
+
+  await advance(rule, [oldest]);
+  refreshAll();
+  return { ok: true, data: undefined };
 }
 
 /** Posts one rule on demand, for the confirm button on a reminder. */
@@ -199,6 +228,15 @@ export async function postRecurringNow(
   );
 
   if (due.length === 0) return { ok: false, error: 'Nothing is due on this yet' };
+
+  const refused = await findOverdraft({
+    day: due[due.length - 1],
+    kind: rule.kind,
+    amount: rule.amount * due.length,
+    accountId: rule.accountId,
+    counterAccountId: rule.counterAccountId,
+  });
+  if (refused) return { ok: false, error: refused };
 
   const posted = await post(rule, due);
   refreshAll();

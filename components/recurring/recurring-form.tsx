@@ -28,6 +28,8 @@ export interface RecurringEditable {
   intervalCount: number;
   startsOn: DayString;
   endsOn: DayString | null;
+  /** The date of the next charge, which is what the form shows and edits. */
+  nextDueOn?: DayString;
   autoPost: boolean;
   method: PaymentMethod;
   note: string | null;
@@ -68,7 +70,7 @@ export function RecurringForm({
   const [accountId, setAccountId] = useState('');
   const [counterAccountId, setCounterAccountId] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [autoPost, setAutoPost] = useState(true);
+  const [autoPost, setAutoPost] = useState(false);
   const [note, setNote] = useState('');
   const [pending, startTransition] = useTransition();
 
@@ -79,12 +81,12 @@ export function RecurringForm({
     setAmount(existing ? String(toRupees(existing.amount)) : '');
     setUnit(existing?.intervalUnit ?? 'month');
     setCount(existing?.intervalCount ?? 1);
-    setStartsOn(existing?.startsOn ?? istToday());
+    setStartsOn(existing?.nextDueOn ?? istToday());
     setEndsOn(existing?.endsOn ?? '');
     setAccountId(existing?.accountId ?? options.accounts[0]?.id ?? '');
     setCounterAccountId(existing?.counterAccountId ?? '');
     setCategoryId(existing?.categoryId ?? '');
-    setAutoPost(existing?.autoPost ?? true);
+    setAutoPost(existing?.autoPost ?? false);
     setNote(existing?.note ?? '');
   }, [open, existing, options.accounts]);
 
@@ -240,7 +242,7 @@ export function RecurringForm({
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="First charge" hint="The date it bills, now or in the past">
+              <Field label="Next charge" hint="Nothing before this date is counted">
                 <Input type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
               </Field>
               <Field label="Stops after" hint="Leave blank if it just continues">
